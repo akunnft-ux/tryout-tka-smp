@@ -22,7 +22,12 @@ function shuffle(a) {
 
 // buat elemen; teks selalu lewat textContent (aman dari injeksi)
 function el(tag, props = {}, ...kids) {
-  const e = Object.assign(document.createElement(tag), props);
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "style" && typeof v === "string") e.style.cssText = v;
+    else if (k in e) e[k] = v;
+    else e.setAttribute(k, v);
+  }
   e.append(...kids);
   return e;
 }
@@ -43,15 +48,22 @@ function start(nama) {
 
 function home() {
   const input = el("input", { type: "text", id: "nama", maxLength: 60, autocomplete: "name", placeholder: "Contoh: Sinta Lestari" });
-  const btn = el("button", { className: "p", disabled: true, textContent: "Mulai" });
+  const btn = el("button", { className: "p", disabled: true, textContent: "Mulai Tryout" });
   input.oninput = () => btn.disabled = !input.value.trim();
   const go = () => input.value.trim() && start(input.value.trim());
   btn.onclick = go;
   input.onkeydown = e => { if (e.key === "Enter") go(); };
+
+  const title = el("h1", {});
+  title.append("Siap ikut ", el("span", { className: "hl", textContent: "Tryout TKA?" }));
+
   show(
-    el("h1", { textContent: "Tryout TKA Matematika SMP" }),
-    el("p", { textContent: "25 soal acak: bilangan, aljabar, geometri dan pengukuran, serta data dan peluang. Bentuk soal pilihan ganda, pilihan ganda kompleks, dan Benar/Salah." }),
-    el("label", { htmlFor: "nama", textContent: "Nama kamu" }), input, btn
+    el("p", { className: "badge", textContent: "Matematika SMP" }),
+    title,
+    el("p", { className: "lead", textContent: "25 soal acak dari bilangan, aljabar, geometri & pengukuran, serta data & peluang. Ada pilihan ganda, pilihan ganda kompleks, dan Benar/Salah." }),
+    el("label", { className: "field-label", htmlFor: "nama", textContent: "Nama kamu" }),
+    input,
+    el("div", {}, btn)
   );
 }
 
@@ -89,9 +101,11 @@ function quiz(keepScroll) {
   })));
   const move = d => { S.at += d; store.save(); quiz(); };
   const last = n === S.qs.length - 1;
+  const doneCount = S.qs.filter((_, m) => filled(m)).length;
+  const pct = Math.round((doneCount / S.qs.length) * 100);
 
   // konfirmasi buatan sendiri (tanpa dialog browser)
-  const warn = el("p", { role: "alert" });
+  const warn = el("p", { className: "warn", role: "alert" });
   let sure = false;
   const end = el("button", { className: "p", textContent: "Selesai" });
   end.onclick = () => {
@@ -105,15 +119,36 @@ function quiz(keepScroll) {
     finish();
   };
 
+  const progress = el("div", { className: "progress-wrap" },
+    el("div", { className: "progress-label" },
+      el("span", { textContent: `Terjawab ${doneCount} dari ${S.qs.length}` }),
+      el("span", { textContent: pct + "%" })
+    ),
+    el("div", { className: "progress-track", role: "progressbar", ariaLabel: "Progres pengerjaan", ariaValueMin: "0", ariaValueMax: "100", ariaValueNow: String(pct) },
+      el("div", { className: "progress-bar", style: `width:${pct}%` })
+    )
+  );
+
   app.replaceChildren(
-    el("p", { textContent: `${S.nama}, soal ${n + 1} dari ${S.qs.length} (${elm})` }),
-    el("h2", { textContent: text }),
-    el("p", { textContent: hint }),
+    el("div", { className: "quiz-meta" },
+      el("span", { className: "badge", textContent: `Soal ${n + 1} / ${S.qs.length}` }),
+      el("span", { className: "badge alt", textContent: elm }),
+      progress
+    ),
+    el("p", { className: "muted", style: "margin:-4px 0 10px;font-size:14px;font-weight:600;", textContent: `Peserta: ${S.nama}` }),
+    el("h2", { className: "question-text", textContent: text }),
+    el("p", { className: "hint", textContent: hint }),
     ...body,
     el("div", { className: "nav" },
-      el("button", { textContent: "Sebelumnya", disabled: n === 0, onclick: () => move(-1) }),
-      last ? el("span") : el("button", { className: "p", textContent: "Berikutnya", onclick: () => move(1) })),
-    grid, warn, end
+      el("button", { textContent: "← Sebelumnya", disabled: n === 0, onclick: () => move(-1) }),
+      last ? el("span", { className: "spacer" }) : el("button", { className: "p", textContent: "Berikutnya →", onclick: () => move(1) })
+    ),
+    el("div", { className: "nav-card" },
+      el("p", { className: "nav-card-title", textContent: "Nomor soal" }),
+      grid
+    ),
+    warn,
+    el("div", { className: "actions-end" }, end)
   );
   window.scrollTo(0, keepScroll ? y : 0);
 }
@@ -165,21 +200,40 @@ async function send() {
 
 function result() {
   const benar = benarCount();
+  const salah = S.qs.length - benar;
+  const nilai = benar * 4;
   show(
-    el("h1", { textContent: `Nilai ${S.nama}` }),
-    el("div", { className: "score", textContent: benar * 4 }),
-    el("p", { textContent: `${benar} benar, ${S.qs.length - benar} salah atau kosong.` }),
-    el("button", { className: "p", textContent: "Kerjakan lagi", onclick: () => { const nama = S.nama; store.clear(); start(nama); } }),
-    " ",
-    el("button", { textContent: "Ganti nama", onclick: () => { store.clear(); S = null; home(); } }),
+    el("div", { className: "result-hero" },
+      el("div", { className: "score-box" },
+        el("div", { className: "score-label", textContent: "Nilai kamu" }),
+        el("div", { className: "score", textContent: nilai }),
+        el("div", { className: "score-sub", textContent: "dari 100" })
+      ),
+      el("div", { className: "result-info" },
+        el("h1", { textContent: `Hasil ${S.nama}` }),
+        el("p", { className: "muted", style: "margin:0;", textContent: "Tryout TKA Matematika SMP selesai. Lihat pembahasan di bawah untuk belajar dari setiap soal." }),
+        el("div", { className: "result-stats" },
+          el("span", { className: "stat ok", textContent: `✓ ${benar} benar` }),
+          el("span", { className: "stat no", textContent: `✕ ${salah} salah/kosong` })
+        ),
+        el("div", { className: "result-actions" },
+          el("button", { className: "p", textContent: "Kerjakan lagi", onclick: () => { const nama = S.nama; store.clear(); start(nama); } }),
+          el("button", { textContent: "Ganti nama", onclick: () => { store.clear(); S = null; home(); } })
+        )
+      )
+    ),
+    el("h2", { className: "review-title", textContent: "Pembahasan soal" }),
     ...S.qs.map((q, n) => {
       const ok = isCorrect(n);
-      return el("section", { className: ok ? "rev" : "rev x" },
+      const sec = el("section", { className: ok ? "rev" : "rev x" },
         el("h2", { textContent: `${n + 1}. ${ok ? "Benar" : "Salah"}` }),
-        el("p", { textContent: BANK[q.i][2] }),
-        el("p", { textContent: "Jawabanmu: " + answerText(n) }),
-        el("p", { textContent: "Kunci: " + answerText(n, true) }),
-        el("p", { textContent: "Pembahasan: " + BANK[q.i][4] }));
+      );
+      const soalP = el("p", {}); soalP.append(el("span", { className: "k", textContent: "Soal: " }), document.createTextNode(BANK[q.i][2]));
+      const kamuP = el("p", {}); kamuP.append(el("span", { className: "k", textContent: "Jawabanmu: " }), el("span", { className: ok ? "ans-ok" : "ans-no", textContent: answerText(n) }));
+      const kunciP = el("p", {}); kunciP.append(el("span", { className: "k", textContent: "Kunci: " }), document.createTextNode(answerText(n, true)));
+      const bahasP = el("p", {}); bahasP.append(el("span", { className: "k", textContent: "Pembahasan: " }), document.createTextNode(BANK[q.i][4]));
+      sec.append(soalP, kamuP, kunciP, bahasP);
+      return sec;
     })
   );
 }
