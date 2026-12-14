@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tryout TKA Matematika SMP</title>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#a80f50;--tint:#fcebf2;--line:#e9a9c2;--pencil:#26282e;--ok:#17703f;--no:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.6 Lexend,system-ui,sans-serif;color:var(--pencil);background:#fff;border-left:14px solid;border-image:repeating-linear-gradient(var(--pencil) 0 10px,#fff 10px 28px) 14}
+main{max-width:680px;margin:auto;padding:24px 16px 56px}
+h1{color:var(--ink);font-size:clamp(1.8rem,7vw,3rem);line-height:1.15;font-weight:800}
+h2{font-size:1.15rem;font-weight:600}
+input[type=text]{width:100%;padding:14px;font:inherit;border:2px solid var(--line);border-radius:4px;margin:6px 0 14px}
+button{font:inherit;font-weight:600;padding:12px 22px;border:2px solid var(--ink);border-radius:4px;background:#fff;color:var(--ink);cursor:pointer}
+button.p{background:var(--ink);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--pencil);outline-offset:2px}
+.nav{display:flex;justify-content:space-between;gap:10px;margin-top:22px}
+.grid{display:flex;flex-wrap:wrap;gap:7px;padding:12px;background:var(--tint);margin:20px 0}
+.grid button{width:40px;height:40px;padding:0;border-radius:50%;border-color:var(--line)}
+.grid button.f{background:var(--pencil);border-color:var(--pencil);color:#fff}
+.grid button.now{outline:3px solid var(--ink)}
+.opt{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);margin:9px 0;cursor:pointer;border-radius:4px}
+.opt input,.row input{width:22px;height:22px;accent-color:var(--pencil);flex:none}
+.row{border:1px solid var(--line);padding:12px;margin:9px 0}
+.row label{display:inline-flex;gap:8px;align-items:center;margin-right:22px;padding:6px 0}
+.score{font-size:5rem;font-weight:800;color:var(--ink);line-height:1;margin:8px 0}
+.rev{border-left:5px solid var(--ok);padding:4px 14px;margin:18px 0}
+.rev.x{border-color:var(--no)}
+.rev p{margin:4px 0}
+</style>
+</head>
+<body>
+<main id="app">Memuat…</main>
+<noscript>Aktifkan JavaScript untuk mengerjakan tryout.</noscript>
+<script src="soal.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
