@@ -238,8 +238,26 @@ function result() {
   );
 }
 
+// sesi tersimpan hanya dipakai jika cocok dengan bank soal saat ini
+// (sesi dari versi soal lama bisa membuat soal tertentu error: nomor tidak bisa dibuka, Selesai tidak merespons)
+function validSession(s) {
+  if (!s || typeof s.nama !== "string" || !Array.isArray(s.qs) || s.qs.length !== 25) return false;
+  if (!Array.isArray(s.ans) || s.ans.length !== 25 || !Number.isInteger(s.at) || s.at < 0 || s.at >= 25) return false;
+  const seen = new Set();
+  return s.qs.every((q, n) => {
+    const b = q && BANK[q.i];
+    if (!b || seen.has(q.i)) return false;
+    seen.add(q.i);
+    const len = b[3].length, a = s.ans[n];
+    if (!Array.isArray(q.o) || q.o.length !== len || ![...q.o].sort((x, y) => x - y).every((v, k) => v === k)) return false;
+    if (!Array.isArray(a)) return false;
+    return b[1] === "k" ? a.length <= len && a.every(v => v == null || v === 0 || v === 1)
+                        : a.every(k => Number.isInteger(k) && k >= 0 && k < len);
+  });
+}
+
 const saved = store.load();
-if (saved && saved.qs?.length === 25 && saved.qs.every(q => BANK[q.i])) {
+if (validSession(saved)) {
   S = saved;
   if (S.done) { result(); send(); } else quiz();
-} else home();
+} else { store.clear(); home(); }
