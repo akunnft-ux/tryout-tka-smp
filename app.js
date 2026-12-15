@@ -2,8 +2,10 @@ const DB_URL = "https://inyqaxvstsvaizchnzen.supabase.co/rest/v1/hasil";
 const DB_KEY = "sb_publishable_K8ELxpheqN5oLPwYfOZ_wQ_evImA_yv"; // publishable: aman di browser (RLS insert-only)
 const QUOTA = { "Bilangan": 6, "Aljabar": 7, "Geometri dan Pengukuran": 7, "Data dan Peluang": 5 };
 const KEY = "tka-smp-v1";
+const DURATION_MS = 50 * 60 * 1000;
 const app = document.getElementById("app");
-let S = null; // {nama, qs:[{i,o}], ans:[], at, done}
+let S = null; // {nama, qs:[{i,o}], ans:[], at, done, endAt}
+let timerId = null;
 
 const store = {
   save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} },
@@ -33,20 +35,40 @@ function el(tag, props = {}, ...kids) {
 }
 const show = (...n) => { app.replaceChildren(...n); window.scrollTo(0, 0); };
 
+function remainingMs() {
+  if (!S || !S.endAt) return DURATION_MS;
+  return Math.max(0, S.endAt - Date.now());
+}
+function fmtTime(ms) {
+  const total = Math.ceil(ms / 1000);
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+}
+function stopTimer() {
+  if (timerId) { clearInterval(timerId); timerId = null; }
+}
+function ensureEndAt() {
+  if (S && !S.endAt) { S.endAt = Date.now() + DURATION_MS; store.save(); }
+}
+
 function start(nama) {
+  stopTimer();
   const picked = Object.entries(QUOTA).flatMap(([elm, n]) =>
     shuffle(BANK.map((q, i) => i).filter(i => BANK[i][0] === elm)).slice(0, n));
   S = {
     nama,
     qs: shuffle(picked).map(i => ({ i, o: shuffle(BANK[i][3].map((_, k) => k)) })),
     ans: picked.map(() => []),
-    at: 0, done: false
+    at: 0, done: false,
+    endAt: Date.now() + DURATION_MS
   };
   store.save();
   quiz();
 }
 
 function home() {
+  stopTimer();
   const input = el("input", { type: "text", id: "nama", maxLength: 60, autocomplete: "name", placeholder: "Contoh: Sinta Lestari" });
   const btn = el("button", { className: "p", disabled: true, textContent: "Mulai Tryout" });
   input.oninput = () => btn.disabled = !input.value.trim();
@@ -61,6 +83,7 @@ function home() {
     el("p", { className: "badge", textContent: "Matematika SMP" }),
     title,
     el("p", { className: "lead", textContent: "25 soal acak dari bilangan, aljabar, geometri & pengukuran, serta data & peluang. Ada pilihan ganda, pilihan ganda kompleks, dan Benar/Salah." }),
+    el("p", { className: "muted", style: "margin:-8px 0 18px;font-size:14px;", textContent: "Waktu pengerjaan: 50 menit. Timer berjalan otomatis saat mulai." }),
     el("label", { className: "field-label", htmlFor: "nama", textContent: "Nama kamu" }),
     input,
     el("div", {}, btn)
@@ -73,6 +96,9 @@ const filled = n => BANK[S.qs[n].i][1] === "k"
   : S.ans[n].length > 0;
 
 function quiz(keepScroll) {
+  if (!S || S.done) return;
+  if (remainingMs() <= 0) { finish(true); return; }
+  stopTimer();
   const n = S.at, { i, o } = S.qs[n], [elm, type, text, opts] = BANK[i];
   const y = window.scrollY;
   const pick = () => { store.save(); quiz(true); };
@@ -129,10 +155,20 @@ function quiz(keepScroll) {
     )
   );
 
+  const timerBadge = el("span", { className: "badge timer-badge", id: "timer" });
+  const paintTimer = () => {
+    const left = remainingMs();
+    timerBadge.textContent = "⏱ " + fmtTime(left);
+    timerBadge.className = "badge timer-badge" + (left <= 60000 ? " urgent" : left <= 300000 ? " low" : "");
+    return left;
+  };
+  paintTimer();
+
   app.replaceChildren(
     el("div", { className: "quiz-meta" },
       el("span", { className: "badge", textContent: `Soal ${n + 1} / ${S.qs.length}` }),
       el("span", { className: "badge alt", textContent: elm }),
+      timerBadge,
       progress
     ),
     el("p", { className: "muted", style: "margin:-4px 0 10px;font-size:14px;font-weight:600;", textContent: `Peserta: ${S.nama}` }),
@@ -151,6 +187,14 @@ function quiz(keepScroll) {
     el("div", { className: "actions-end" }, end)
   );
   window.scrollTo(0, keepScroll ? y : 0);
+
+  timerId = setInterval(() => {
+    const left = paintTimer();
+    if (left <= 0) {
+      stopTimer();
+      if (S && !S.done) finish(true);
+    }
+  }, 1000);
 }
 
 function isCorrect(n) {
@@ -171,8 +215,11 @@ function answerText(n, key) {
   return chosen.map(k => opts[k]).join("; ") || "kosong";
 }
 
-function finish() {
+function finish(auto) {
+  if (!S || S.done) return;
+  stopTimer();
   S.done = true;
+  S.autoFinished = !!auto;
   store.save();
   result();
   send();
@@ -211,7 +258,7 @@ function result() {
       ),
       el("div", { className: "result-info" },
         el("h1", { textContent: `Hasil ${S.nama}` }),
-        el("p", { className: "muted", style: "margin:0;", textContent: "Tryout TKA Matematika SMP selesai. Lihat pembahasan di bawah untuk belajar dari setiap soal." }),
+        el("p", { className: "muted", style: "margin:0;", textContent: S.autoFinished ? "Waktu habis. Jawaban kamu otomatis dikumpulkan." : "Tryout TKA Matematika SMP selesai. Lihat pembahasan di bawah untuk belajar dari setiap soal." }),
         el("div", { className: "result-stats" },
           el("span", { className: "stat ok", textContent: `✓ ${benar} benar` }),
           el("span", { className: "stat no", textContent: `✕ ${salah} salah/kosong` })
@@ -238,26 +285,13 @@ function result() {
   );
 }
 
-// sesi tersimpan hanya dipakai jika cocok dengan bank soal saat ini
-// (sesi dari versi soal lama bisa membuat soal tertentu error: nomor tidak bisa dibuka, Selesai tidak merespons)
-function validSession(s) {
-  if (!s || typeof s.nama !== "string" || !Array.isArray(s.qs) || s.qs.length !== 25) return false;
-  if (!Array.isArray(s.ans) || s.ans.length !== 25 || !Number.isInteger(s.at) || s.at < 0 || s.at >= 25) return false;
-  const seen = new Set();
-  return s.qs.every((q, n) => {
-    const b = q && BANK[q.i];
-    if (!b || seen.has(q.i)) return false;
-    seen.add(q.i);
-    const len = b[3].length, a = s.ans[n];
-    if (!Array.isArray(q.o) || q.o.length !== len || ![...q.o].sort((x, y) => x - y).every((v, k) => v === k)) return false;
-    if (!Array.isArray(a)) return false;
-    return b[1] === "k" ? a.length <= len && a.every(v => v == null || v === 0 || v === 1)
-                        : a.every(k => Number.isInteger(k) && k >= 0 && k < len);
-  });
-}
-
 const saved = store.load();
-if (validSession(saved)) {
+if (saved && saved.qs?.length === 25 && saved.qs.every(q => BANK[q.i])) {
   S = saved;
-  if (S.done) { result(); send(); } else quiz();
-} else { store.clear(); home(); }
+  ensureEndAt();
+  if (S.done) { result(); send(); }
+  else if (remainingMs() <= 0) { finish(true); }
+  else { quiz(); }
+} else {
+  home();
+}
