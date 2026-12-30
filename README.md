@@ -1,4 +1,4 @@
-# Tryout TKA Matematika SMP
+# Junior High School TKA Math Mock Exam
 
-Statis (HTML/CSS/JS), 50 soal (soal.js), tampil 25 acak. Nilai tersimpan di tabel `hasil` (Supabase, RLS insert-only).
-Elemen mengacu Kerangka Asesmen TKA (Perka BSKAP 047/H/AN/2025). Soal latihan orisinal, bukan soal resmi.
+Static (HTML/CSS/JS), 50 questions (`soal.js`), 25 shown at random. Scores are saved to the `hasil` (results) table (Supabase, insert-only RLS).
+Elements follow the TKA Assessment Framework (BSKAP Regulation 047/H/AN/2025). Practice questions are original and are not official exam items.
